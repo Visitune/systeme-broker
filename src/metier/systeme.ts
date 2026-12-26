@@ -1,4 +1,5 @@
 import { decisionASuivre, evaluations, enUsage, avancement } from './fournisseurs';
+import { aRevoir, retraitComplet } from './enchainements';
 import { toutesDues } from './suivi';
 import { aFaire, aujourdhui, dansNJours, etudeARevoir, statutDate, statutFournisseur, type Tache, lisible } from './regles';
 import { etatAnalyse, fichesActuelles, listeDe, nombre, registre, registres } from './registres';
@@ -101,7 +102,8 @@ export function toutAFaire(s: Etat, jour = aujourdhui()): Tache[] {
   for (const d of s.documents) for (const p of aLire(d, s)) t.push({ date: enVigueur(d)!.approuveLe ?? jour, texte: `Lire « ${d.titre} »`, detail: p.nom, lien: `documents/${d.id}`, qui: p.role });
   for (const f of enUsage(s)) { const a = avancement(f, s), m = a.total - a.bon; if (m) t.push({ date: jour, texte: `Compléter le dossier de ${f.nom}`, detail: `${m} pièce(s) à obtenir`, lien: `fournisseurs/${f.id}`, qui: 'Achats' }); if (f.decision.statut === 'approuve' && f.decision.date < dansNJours(-365) && !evaluations(f, s).length) t.push({ date: jour, texte: `Évaluer ${f.nom}`, detail: 'Jamais évalué', lien: `r/evaluations/nouveau/fournisseur=${f.id}`, qui: 'Achats' }); const d = decisionASuivre(f, s); if (d) t.push({ date: jour, texte: `Décider pour ${f.nom}`, detail: d, lien: `fournisseurs/${f.id}`, qui: 'Qualité' }); }
   for (const x of toutesDues(s)) t.push({ date: jour, texte: `Analyser : ${x.nom}`, detail: x.detail, lien: `r/plan/${x.id}`, qui: 'Qualité' });
+  for (const x of aRevoir(s, jour)) t.push({ date: jour, ...x });
   if (!s.revues.some((r) => r.signee && r.date >= dansNJours(-335))) t.push({ date: jour, texte: 'Préparer la revue de direction', detail: 'Au moins une par an', lien: 'direction/revue', qui: 'Direction' });
-  if (!s.retraits.some((r) => r.fin && r.debut >= dansNJours(-335))) t.push({ date: jour, texte: 'Faire l’exercice de retrait', detail: 'Au moins un par an', lien: 'retrait', qui: 'Qualité' });
+  if (!s.retraits.some((r) => retraitComplet(r, s) && r.debut >= dansNJours(-335))) t.push({ date: jour, texte: 'Faire l’exercice de retrait', detail: 'Au moins un par an', lien: 'retrait', qui: 'Qualité' });
   return t.sort((a, b) => a.date.localeCompare(b.date));
 }

@@ -76,9 +76,9 @@ export function donneesDemo(): Etat {
       { id: 'hp', nom: 'Hugo Petit', role: 'Logistique', suppleant: 'Sofia Lopez', tel: '01 99 00 10 04' },
     ],
     clients: [
-      { id: 'lorval', nom: 'Enseigne Lorval', type: 'Distributeur, marque client', contact: contact('Anne Rivet', 'Qualité marque propre', '01 99 00 20 01', 'qualite@lorval.example', '06 39 98 20 99'), exigences: ['Fournisseurs certifiés, sinon accord écrit', 'Analyse de pesticides toutes les 40 tonnes', 'Sel des tomates limité à 0,8 %', 'Échantillon témoin conservé par lot'] },
-      { id: 'tadier', nom: 'Grossiste Tadier', type: 'Grossiste restauration', contact: contact('Marc Tadier', 'Gérant', '01 99 00 21 01', 'contact@tadier.example', '06 39 98 21 99'), exigences: ['Livraison avant 10 h', 'Durée de vie restante : 12 mois au moins'] },
-      { id: 'mirepin', nom: 'Traiteur Mirepin', type: 'Transformateur', contact: contact('Lina Aubry', 'Achats', '01 99 00 22 01', 'achats@mirepin.example', ''), exigences: ['Fiche allergènes à jour'] },
+      { id: 'lorval', nom: 'Enseigne Lorval', type: 'Distributeur, marque client', contact: contact('Anne Rivet', 'Qualité marque propre', '01 99 00 20 01', 'qualite@lorval.example', '06 39 98 20 99'), exigences: ['Fournisseurs certifiés, sinon accord écrit', 'Analyse de pesticides toutes les 40 tonnes', 'Sel des tomates limité à 0,8 %', 'Échantillon témoin conservé par lot'], analyses: [{ id: 'da-1', produitId: 'tomate', parametre: 'Pesticides', limite: '80 % de la limite légale', rythme: 'Toutes les 40 tonnes', quantite: '4000' }] },
+      { id: 'tadier', nom: 'Grossiste Tadier', type: 'Grossiste restauration', contact: contact('Marc Tadier', 'Gérant', '01 99 00 21 01', 'contact@tadier.example', '06 39 98 21 99'), exigences: ['Livraison avant 10 h', 'Durée de vie restante : 12 mois au moins'], analyses: [{ id: 'da-2', produitId: 'huile', parametre: 'Authenticité et acidité', limite: '0,8 % d’acidité', rythme: 'Chaque lot' }] },
+      { id: 'mirepin', nom: 'Traiteur Mirepin', type: 'Transformateur', contact: contact('Lina Aubry', 'Achats', '01 99 00 22 01', 'achats@mirepin.example', ''), exigences: ['Fiche allergènes à jour'], sansAnalyses: { date: j(-200), par: 'Sofia Lopez' } },
     ],
     fournisseurs: [
       {
@@ -145,8 +145,8 @@ export function donneesDemo(): Etat {
       ], journal: [{ date: j(-3), qui: 'Sofia Lopez', texte: 'Spécification version 5 reçue du client.' }],
     }],
     lots: [
-      { numero: 'VAL-2291', produitId: 'tomate', fournisseurId: 'valmora', achete: 1200, stock: 180, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-48), limite: j(1047), origine: 'Tomates de Murcie, récolte de l’année', matieres: 'Tomates T-551 et T-552, boîtes B-9031, sel S-77', commande: 'A-3310' }, { numero: 'VAL-2304', produitId: 'tomate', fournisseurId: 'valmora', achete: 800, stock: 500, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-20), limite: j(1075), origine: 'Tomates de Murcie, récolte de l’année', matieres: 'Tomates T-560, boîtes B-9044, sel S-77', commande: 'A-3344' }, { numero: 'LIN-077', produitId: 'huile', fournisseurId: 'lindaro', achete: 300, stock: 60, usine: 'Moulin Lindaro (fictif)', fabrique: j(-52), limite: j(490), origine: 'Olives de Jaén', commande: 'A-3318' },
-      ...ANCIENS.map(([n, il]): Lot => ({ numero: n, produitId: 'tomate', fournisseurId: 'valmora', achete: 600, stock: 0, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-il - 22), limite: j(1073 - il), origine: 'Tomates de Murcie' })),
+      { numero: 'VAL-2291', produitId: 'tomate', fournisseurId: 'valmora', achete: 1200, compte: { date: j(-2), par: 'Hugo Petit', quantite: 180, livre: 1008, sorti: 0 }, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-48), limite: j(1047), origine: 'Tomates de Murcie, récolte de l’année', matieres: 'Tomates T-551 et T-552, boîtes B-9031, sel S-77', commande: 'A-3310' }, { numero: 'VAL-2304', produitId: 'tomate', fournisseurId: 'valmora', achete: 800, compte: { date: j(-2), par: 'Hugo Petit', quantite: 500, livre: 300, sorti: 0 }, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-20), limite: j(1075), origine: 'Tomates de Murcie, récolte de l’année', matieres: 'Tomates T-560, boîtes B-9044, sel S-77', commande: 'A-3344' }, { numero: 'LIN-077', produitId: 'huile', fournisseurId: 'lindaro', achete: 300, compte: { date: j(-2), par: 'Hugo Petit', quantite: 60, livre: 240, sorti: 0 }, usine: 'Moulin Lindaro (fictif)', fabrique: j(-52), limite: j(490), origine: 'Olives de Jaén', commande: 'A-3318' },
+      ...ANCIENS.map(([n, il]): Lot => ({ numero: n, produitId: 'tomate', fournisseurId: 'valmora', achete: 600, usine: 'Usine de Lorca (fictive), ligne 2', fabrique: j(-il - 22), limite: j(1073 - il), origine: 'Tomates de Murcie' })),
     ],
     livraisons: [
       { id: 'L-1180', date: j(-26), lot: 'VAL-2291', clientId: 'lorval', quantite: 640, transporteurId: 'borealis', references: 'Commande LV-7781', scelle: 'S-20911', pieces: ['Commande', 'Bon de livraison', 'Document de transport', 'Facture', "Photo d'étiquette"] },
@@ -159,6 +159,7 @@ export function donneesDemo(): Etat {
     problemes: [{
       id: 'P-018', type: 'Réclamation client', date: j(-34), titre: 'Boîtes cabossées à la réception', gravite: 'Gêne', clientId: 'tadier', livraisonId: 'L-1184', description: '12 cartons écrasés, palette mal filmée.',
       causes: ['Les cartons ont bougé pendant le trajet', "La palette n'était filmée qu'une fois", 'La consigne de filmage ne figure pas au cahier des charges'],
+      categorie: 'Emballage abîmé', jugement: { date: j(-33), par: 'Karim Benali', fondee: true, note: 'Photos claires, réserves au bon de livraison.' }, reponse: { date: j(-33), par: 'Hugo Petit', note: 'Avoir envoyé par e-mail.' },
       actions: [{ id: 'x1', texte: 'Ajouter le filmage au cahier des charges transport', qui: 'Logistique', pour: j(-20), faite: j(-21), preuve: 'CDC_Borealis_v2.pdf', verifierLe: j(-2) }], journal: [{ date: j(-34), qui: 'Hugo Petit', texte: 'Appel du client, photos reçues.' }],
     }],
     retraits: [], diagrammes: [flux],
@@ -171,7 +172,7 @@ export function donneesDemo(): Etat {
       ], cadre: Object.fromEntries(CADRE.map(([k]) => [k, { portee: 'Conserves et huiles à notre marque et à celle de clients. Les épices sont à étudier avant tout nouvel achat.', usage: 'Tout public. Personnes allergiques : aucune présence déclarée. Mauvais usage : chauffer la boîte fermée.', lois: 'Règles européennes sur l’hygiène, les contaminants, les résidus, l’étiquette et les matériaux au contact.', sources: 'Alertes européennes, guide de la profession, réclamations, études des fabricants.', terrain: 'Vérifié par Karim Benali et Hugo Petit à l’entrepôt, et en vidéo avec Valmora.' }[k]!])), validee: { date: j(-70), par: 'Karim Benali', etapes: etapesDe(flux) },
     }],
     documents: [], fiches: fichesDemo(), audits: [], revues: revuesDemo(), besoins: structuredClone(BESOINS),
-    remarques: [],
+    identite: { societe: 'Comptoir Albérac (fictif)', adresse: '1 rue de l’Exemple, 00000 Ville' }, nonApplicables: {}, remarques: [],
   };
   e.audits = auditsDemo(e);
   e.documents = documentsDemo((t) => remplir(t, e));

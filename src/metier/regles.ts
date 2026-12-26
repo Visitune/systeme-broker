@@ -1,4 +1,4 @@
-import type { Action, Affaire, Certificat, Danger, Diagramme, Etat, Etude, Fournisseur, Id, Jour, Livraison, Lot } from './types';
+import type { Action, Affaire, Certificat, Danger, Diagramme, Etat, Etude, Fournisseur, Id, Jour, LigneSpec, Livraison, Lot, Preuve, Produit } from './types';
 
 export function versJour(d: Date): Jour {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -49,25 +49,57 @@ export function peutFournir(f: Fournisseur, produitId: Id, clientId: Id, jour = 
   return { ok: false, raison: 'Pas de certificat valable. Il faut l’accord écrit du client pour ce produit.' };
 }
 
+/** Un appel noté ou un fichier : jamais un simple clic. */
+export const prouve = (p?: Preuve) => !!(p && (p.fichier || p.note?.trim()));
+
+/** Spécification valable pour ce client et ce fournisseur ; à défaut, la base commune du produit. */
+export function specPour(p: Produit, clientId?: Id, fournisseurId?: Id): { version: number; spec: LigneSpec[]; propre: boolean } {
+  const x = p.parClient?.find((y) => y.clientId === clientId && (!fournisseurId || y.fournisseurId === fournisseurId));
+  return x ? { version: x.version, spec: x.spec, propre: true } : { version: p.versionSpec, spec: p.spec, propre: false };
+}
+export const versionMax = (p: Produit) => Math.max(p.versionSpec, ...(p.parClient ?? []).map((x) => x.version));
+/** Points où le fournisseur n'a pas accepté la demande du client. */
+export const ecartsSpec = (l: LigneSpec[]) => l.filter((x) => x.client.trim() && estEcart(x.client, x.fournisseur) && !x.accord);
+/** Range le résultat d'une affaire validée : seule la spécification de ce client change. */
+export function appliquerAffaire(p: Produit, a: Affaire, par: string, jour = aujourdhui()): number {
+  const base = specPour(p, a.clientId, a.fournisseurId); const spec = structuredClone(base.spec);
+  for (const l of a.lignes) {
+    const y = spec.find((x) => x.id === l.id); const ecart = estEcart(l.demande, l.actuel);
+    if (!y) { if (l.etat === 'accepte' || !ecart) spec.push({ id: l.id, libelle: l.libelle, client: l.demande, fournisseur: l.demande }); continue; }
+    if (ecart && l.etat === 'accepte') { y.client = l.demande; y.fournisseur = l.demande; delete y.accord; }
+    if (ecart && l.etat === 'derogation') { y.client = l.actuel; y.fournisseur = l.actuel; y.accord = l.preuve; }
+  }
+  const version = versionMax(p) + 1; const ancienne = { version: base.version, date: jour, par, motif: a.titre, spec: structuredClone(base.spec) };
+  let x = (p.parClient ??= []).find((y) => y.clientId === a.clientId && y.fournisseurId === a.fournisseurId);
+  if (!x) { x = { clientId: a.clientId, fournisseurId: a.fournisseurId, version, spec, anciennes: [] }; p.parClient.push(x); }
+  x.anciennes.push(ancienne); x.version = version; x.spec = spec; return version;
+}
+
 const propre = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
 export const estEcart = (a: string, b: string) => propre(a) !== propre(b);
 
 export function resteAFaire(a: Affaire, fournisseurOk: boolean): string[] {
   const r: string[] = [];
-  if (a.faisabilite.some((f) => !f.ok)) r.push('Répondre à toutes les questions de faisabilité.');
+  for (const f of a.faisabilite) if (!f.ok && f.non) r.push(`Réponse « non » : ${f.question} ${f.non}`);
+  if (a.faisabilite.some((f) => !f.ok && !f.non)) r.push('Répondre à toutes les questions de faisabilité.');
   if (!fournisseurOk) r.push('Le fournisseur ne peut pas livrer ce produit pour ce client.');
   const n = (e: string) => a.lignes.filter((l) => estEcart(l.demande, l.actuel) && l.etat === e).length;
   if (n('a-transmettre')) r.push(`${n('a-transmettre')} demande(s) pas encore transmise(s) au fournisseur.`);
   if (n('transmis')) r.push(`${n('transmis')} demande(s) sans réponse du fournisseur.`);
   if (n('refuse')) r.push(`${n('refuse')} demande(s) refusée(s) : accord écrit du client nécessaire.`);
+  const sans = a.lignes.filter((l) => estEcart(l.demande, l.actuel) && (l.etat === 'accepte' ? !prouve(l.preuve) : l.etat === 'derogation' && !l.preuve?.fichier)).length;
+  if (sans) r.push(`${sans} réponse(s) sans preuve.`);
+  for (const p of a.prestataires ?? []) if (!prouve(p.preuve)) r.push(`Le prestataire n’a pas confirmé : ${p.demande}`);
   return r;
 }
 
-export interface Bilan { achete: number; livre: number; stock: number; ecart: number; pourcent: number }
+export interface Bilan { achete: number; livre: number; sorti: number; stock: number; ecart: number; pourcent: number; compte: boolean }
+/** Le stock suit les livraisons. L'écart vient du dernier comptage réel : sans comptage, on ne peut pas l'affirmer. */
 export function bilan(lot: Lot, livraisons: Livraison[]): Bilan {
   const livre = livraisons.filter((l) => l.lot === lot.numero).reduce((s, l) => s + l.quantite, 0);
-  const trouve = livre + lot.stock;
-  return { achete: lot.achete, livre, stock: lot.stock, ecart: lot.achete - trouve, pourcent: lot.achete ? Math.round((trouve / lot.achete) * 1000) / 10 : 0 };
+  const sorti = (lot.sorties ?? []).reduce((s, x) => s + x.quantite, 0); const c = lot.compte;
+  const stock = c ? c.quantite - (livre - c.livre) - (sorti - c.sorti) : lot.achete - livre - sorti; const trouve = livre + sorti + stock;
+  return { achete: lot.achete, livre, sorti, stock, ecart: lot.achete - trouve, pourcent: lot.achete ? Math.round((trouve / lot.achete) * 1000) / 10 : 0, compte: !!c || stock === 0 };
 }
 /** Clients livrés avec ce lot, quantités cumulées. */
 export function clientsDuLot(lot: string, livraisons: Livraison[]): { clientId: Id; quantite: number; livraisons: Livraison[] }[] {
@@ -136,7 +168,9 @@ export function aFaire(s: Etat, jour = aujourdhui()): Tache[] {
       t.push({ date: c.echeance, texte: `Demander le nouveau certificat à ${f.nom}`, detail: c.referentiel, lien: `fournisseurs/${f.id}`, qui: 'Achats' });
     for (const a of f.accords) if (a.fin && statutDate(a.fin, jour) !== 'ok' && !f.accords.some((x) => x !== a && x.clientId === a.clientId && x.produitId === a.produitId && (x.fin ?? '9') > a.fin!)) t.push({ date: a.fin, texte: `Renouveler l’accord écrit pour ${f.nom}`, detail: s.clients.find((x) => x.id === a.clientId)?.nom ?? '', lien: `fournisseurs/${f.id}`, qui: 'Achats' });
   }
-  for (const a of s.affaires) if (!a.validee) t.push({ date: a.ouverte, texte: a.titre, detail: 'Affaire en cours', lien: `affaires/${a.id}`, qui: 'Achats' });
+  for (const a of s.affaires) if (!a.validee && !a.refusee) t.push({ date: a.ouverte, texte: a.titre, detail: 'Affaire en cours', lien: `affaires/${a.id}`, qui: 'Achats' });
+  for (const r of s.retraits) if (!r.fin) t.push({ date: r.debut.slice(0, 10), texte: `${r.exercice ? 'Finir l’exercice de retrait' : 'Retrait réel en cours'} : lot ${r.lot}`, detail: r.motif, lien: `retrait/${r.id}`, qui: 'Qualité' });
+  for (const p of s.problemes) if (!p.clos && !p.actions.length && p.type !== 'Décision de direction') t.push({ date: p.date, texte: `Traiter : ${p.titre}`, detail: 'Pas encore d’action', lien: `qualite/${p.id}`, qui: 'Qualité' });
   for (const p of s.problemes) for (const a of p.actions) {
     if (!a.faite) t.push({ date: a.pour, texte: a.texte, detail: p.titre, lien: `qualite/${p.id}`, qui: a.qui });
     else if (a.verifierLe && a.efficace === undefined) t.push({ date: a.verifierLe, texte: `Vérifier le résultat : ${a.texte}`, detail: p.titre, lien: `qualite/${p.id}`, qui: a.qui });

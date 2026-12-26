@@ -32,7 +32,8 @@ describe('affaire', () => {
     expect(R.resteAFaire(a, true)).toHaveLength(2);
     a.faisabilite.forEach((q) => (q.ok = true)); a.lignes[0].etat = 'accepte'; a.lignes[1].etat = 'refuse';
     expect(R.resteAFaire(a, true)[0]).toContain('accord écrit du client');
-    a.lignes[1].etat = 'derogation';
+    a.lignes[1].etat = 'derogation'; expect(R.resteAFaire(a, true)).toEqual(['2 réponse(s) sans preuve.']);
+    a.lignes[0].preuve = { date: '2026-01-01', par: 'x', note: 'E-mail' }; a.lignes[1].preuve = { date: '2026-01-01', par: 'x', note: 'Au téléphone' }; expect(R.resteAFaire(a, true)).toEqual(['1 réponse(s) sans preuve.']); a.lignes[1].preuve.fichier = 'accord.pdf';
     expect(R.resteAFaire(a, true)).toEqual([]); expect(R.resteAFaire(a, false)).toHaveLength(1);
   });
   it('masque le nom du client', () => expect(R.masquer('Enseigne Lorval demande', ['Enseigne Lorval'], 'Notre client')).toBe('Notre client demande'));
@@ -42,7 +43,7 @@ describe('lots', () => {
   it('retrouve clients, quantités et écart', () => {
     const e = s(); const lot = e.lots[0];
     expect(R.clientsDuLot(lot.numero, e.livraisons).map((c) => c.quantite)).toEqual([640, 260, 108]);
-    expect(R.bilan(lot, e.livraisons)).toEqual({ achete: 1200, livre: 1008, stock: 180, ecart: 12, pourcent: 99 });
+    expect(R.bilan(lot, e.livraisons)).toEqual({ achete: 1200, livre: 1008, sorti: 0, stock: 180, ecart: 12, pourcent: 99, compte: true });
   });
 });
 

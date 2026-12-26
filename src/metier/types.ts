@@ -35,37 +35,49 @@ export interface Fournisseur {
   journal: Trace[];
 }
 
-export interface Client { archive?: boolean; id: Id; nom: string; type: string; contact: Contact; exigences: string[] }
+/** Analyse qu'un client exige par écrit. */
+export interface DemandeAnalyse { id: Id; produitId: Id; parametre: string; limite: string; rythme: string; quantite?: string }
+export interface Client { archive?: boolean; id: Id; nom: string; type: string; contact: Contact; exigences: string[]; analyses?: DemandeAnalyse[]; sansAnalyses?: { date: Jour; par: string } }
 
-export interface LigneSpec { id: Id; libelle: string; client: string; fournisseur: string }
+export interface LigneSpec { id: Id; libelle: string; client: string; fournisseur: string; accord?: Preuve }
+/** Réponse écrite ou appel noté : qui, quand, comment. */
+export interface Preuve { date: Jour; par: string; note?: string; fichier?: string }
+export interface VersionSpec { version: number; date: Jour; par: string; motif: string; spec: LigneSpec[] }
+/** Ce qu'un client précis demande, et ce que ce fournisseur a accepté pour lui. */
+export interface SpecClient { clientId: Id; fournisseurId: Id; version: number; spec: LigneSpec[]; anciennes: VersionSpec[] }
 export interface Produit {
-  archive?: boolean; anciennesSpecs?: { version: number; date: Jour; par: string; motif: string; spec: LigneSpec[] }[];
+  archive?: boolean; anciennesSpecs?: VersionSpec[]; parClient?: SpecClient[];
   id: Id; nom: string; responsabilite: 'complete' | 'revente'; marque: string; origine: string; famille: string;
   secteur?: Secteur; froid?: boolean; unite: string; dureeVie: string; versionSpec: number; spec: LigneSpec[];
 }
 
 export type EtatLigne = 'a-transmettre' | 'transmis' | 'accepte' | 'refuse' | 'derogation';
-export interface LigneAffaire { id: Id; libelle: string; demande: string; actuel: string; etat: EtatLigne }
+export interface LigneAffaire { id: Id; libelle: string; demande: string; actuel: string; etat: EtatLigne; preuve?: Preuve }
+export interface DemandePrestataire { id: Id; fournisseurId: Id; demande: string; envoyee?: Jour; preuve?: Preuve }
 export interface Affaire {
   id: Id; titre: string; clientId: Id; produitId: Id; fournisseurId: Id; ouverte: Jour; motif: string;
-  faisabilite: { question: string; ok: boolean }[]; lignes: LigneAffaire[]; validee?: Jour; journal: Trace[];
+  faisabilite: { question: string; ok: boolean; non?: string }[]; lignes: LigneAffaire[]; prestataires?: DemandePrestataire[]; validee?: Jour; refusee?: { date: Jour; par: string; motif: string }; journal: Trace[];
 }
 
-export interface Lot { numero: string; produitId: Id; fournisseurId: Id; achete: number; stock: number; fabrique?: Jour; limite?: Jour; origine?: string; usine?: string; matieres?: string; commande?: string }
+/** Règle non respectée, expliquée et signée par une personne habilitée. */
+export interface Exception { date: Jour; par: string; motif: string; regles: string[] }
+export interface Lot { numero: string; produitId: Id; fournisseurId: Id; achete: number; compte?: { date: Jour; par: string; quantite: number; livre: number; sorti: number }; sorties?: { date: Jour; par: string; quantite: number; motif: string }[]; exception?: Exception; fabrique?: Jour; limite?: Jour; origine?: string; usine?: string; matieres?: string; commande?: string }
 export interface Livraison {
-  id: Id; date: Jour; lot: string; clientId: Id; quantite: number; transporteurId: Id; temperature?: string; pieces: string[]; fichiers?: Record<string, string>; sansObjet?: string[]; references?: string; scelle?: string;
+  id: Id; date: Jour; lot: string; clientId: Id; quantite: number; transporteurId: Id; temperature?: string; pieces: string[]; fichiers?: Record<string, string>; sansObjet?: string[]; references?: string; scelle?: string; exception?: Exception;
 }
 
 export interface Action { id: Id; texte: string; qui: string; pour: Jour; faite?: Jour; preuve?: string; verifierLe?: Jour; efficace?: boolean }
 export interface Probleme {
   id: Id; type: 'Réclamation client' | 'Produit non conforme' | 'Défaut fournisseur' | "Constat d'audit" | 'Contrôle ou analyse' | 'Exercice' | 'Décision de direction' | 'Objectif manqué';
   date: Jour; titre: string; gravite: 'Gêne' | 'Sérieux' | 'Santé'; clientId?: Id; livraisonId?: Id;
-  description: string; causes: string[]; actions: Action[]; clos?: Jour; origine?: string; journal: Trace[];
+  description: string; causes: string[]; actions: Action[]; clos?: Jour;
+  lot?: string; fournisseurId?: Id; categorie?: string; jugement?: Preuve & { fondee: boolean }; reponse?: Preuve; envoiFournisseur?: Preuve; origine?: string; journal: Trace[];
 }
 
 export interface Retrait {
   id: Id; lot: string; exercice: boolean; motif: string; debut: string; fin?: string;
-  etapes: { texte: string; faite?: string }[]; retrouve: Record<Id, number>;
+  etapes: { texte: string; faite?: string; sans?: string }[]; retrouve: Record<Id, number>;
+  appels?: Record<Id, { quand: string; par: string }>; conclusion?: string; ameliorer?: string; par?: string; finPar?: string; fiches?: Id[]; problemeId?: Id;
 }
 
 export type TypeNoeud = 'debut' | 'etape' | 'decision' | 'transport' | 'stockage';
@@ -113,6 +125,8 @@ export interface Etat {
   bibliotheque: ModeleDanger[]; reglesPieces: ReglePiece[]; referentiels: Referentiel[]; piecesLivraison: PieceLivraison[];
   /** Version des textes fournis déjà proposée à ce client. */
   textes: number;
+  /** Nom et adresse connus de l'organisme certificateur. */
+  identite: { societe: string; adresse: string }; nonApplicables: Record<string, { motif: string; par: string; date: Jour }>;
   equipe: Personne[]; clients: Client[]; fournisseurs: Fournisseur[]; produits: Produit[];
   affaires: Affaire[]; lots: Lot[]; livraisons: Livraison[]; problemes: Probleme[]; retraits: Retrait[];
   diagrammes: Diagramme[]; etudes: Etude[]; documents: DocumentSysteme[]; fiches: Fiche[]; audits: Audit[]; revues: Revue[]; besoins: Record<string, Id[]>; remarques: Remarque[];

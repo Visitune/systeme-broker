@@ -84,7 +84,8 @@ src/outils/      diagrammes, risques, éditeur de texte, impression
 src/stockage/    IndexedDB, révisions, sauvegarde ZIP
 src/demo/        entreprise fictive, textes de départ, système vide
 src/consultant/  seul endroit où figurent les numéros de la norme
-tests/           tests et parcours
+tests/           tests, parcours et simulation de cinq brokers
+docs/            analyse de couverture
 ```
 
 Construit avec React, TypeScript, Vite, React Flow et TipTap.

@@ -1,3 +1,4 @@
+import { retraitComplet } from './enchainements';
 import { THEMES } from './themes';
 import { aujourdhui, bilan, clientsDuLot, dansNJours, lisible, statutFournisseur } from './regles';
 import { nomPersonne } from './registres';
@@ -52,7 +53,7 @@ export const attendus = (x: SectionAudit, s: Etat) => x.exemple ? Math.min(x.ris
 export function testAbsent(point: string, s: Etat): string | null {
   const an = dansNJours(-366);
   if (point === 'lot-2' && !s.fiches.some((f) => f.registre === 'tracabilite' && f.signee && f.valeurs.date >= an)) return 'Aucun test de traçabilité signé dans l’année';
-  if (point === 'crise-4' && !s.retraits.some((x) => x.fin && x.debut >= an)) return 'Aucun exercice de retrait terminé dans l’année';
+  if (point === 'crise-4' && !s.retraits.some((x) => retraitComplet(x, s) && x.debut >= an)) return 'Aucun exercice de retrait terminé dans l’année';
   return null;
 }
 export function resteSection(x: SectionAudit, a: Audit, s: Etat): string[] {

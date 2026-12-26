@@ -32,11 +32,11 @@ const scenarios = {
   async affaire(p) {
     await va(p, 'affaires/a-041'); const valider = b(p, 'Valider l’affaire'); assert(await valider.isDisabled());
     await p.screenshot({ path: 'captures/affaire.png', fullPage: true });
-    await p.getByLabel(/étiquette doit-elle/).check(); await b(p, 'Préparer l’envoi au fournisseur').click();
+    await p.getByRole('checkbox', { name: /étiquette doit-elle/ }).check(); await b(p, 'Préparer l’envoi au fournisseur').click();
     const m = await p.locator('dialog textarea').inputValue(); assert(!m.includes('Lorval') && m.includes('0,8 %'), 'message fournisseur');
-    await b(p, 'C’est envoyé').click(); await b(p, 'Accepté').first().click(); await b(p, 'Refusé').first().click(); assert(await valider.isDisabled(), 'refus non traité');
-    await b(p, 'Accord écrit du client reçu').click(); await valider.click(); await voir(p, /version 5/);
-    await va(p, 'produits/tomate'); await voir(p, '0,8 % maximum'); await voir(p, 'Inox 2,5 mm');
+    await b(p, 'C’est envoyé').click(); await b(p, 'Accepté').first().click(); await p.locator('dialog textarea').fill('E-mail d’Elena Ruiz'); await b(p, 'Enregistrer').click(); await b(p, 'Refusé').first().click(); assert(await valider.isDisabled(), 'refus non traité');
+    await b(p, 'Accord écrit du client reçu').click(); await p.locator('dialog input[type=file]').setInputFiles(piece); await p.locator('dialog').getByText('Gardé').waitFor(); await b(p, 'Enregistrer').click(); await valider.click(); await voir(p, /version 5/);
+    await va(p, 'produits/tomate'); await voir(p, '1,0 % maximum'); await p.getByLabel('Spécification pour').selectOption({ index: 1 }); await voir(p, '0,8 % maximum'); await voir(p, 'Inox 2,5 mm'); await voir(p, /Accord du client/);
   },
   async fournisseur(p) {
     await va(p, 'fournisseurs/valmora'); await p.screenshot({ path: 'captures/fournisseur.png', fullPage: true });
@@ -54,13 +54,13 @@ const scenarios = {
     await b(p, 'Ajouter une action').click(); await p.getByLabel('Que fait-on ?').fill('Trier le stock'); await p.getByRole('combobox', { name: 'Qui ?' }).selectOption('Logistique'); await b(p, 'Enregistrer').click(); await b(p, 'C’est fait').click(); await voir(p, /À vérifier le/); assert.equal(await b(p, 'Efficace').count(), 0, 'vérifiable le jour même');
     await p.screenshot({ path: 'captures/reclamation.png', fullPage: true });
     await p.getByRole('link', { name: /préparer un retrait/ }).click(); await voir(p, 'Où est le produit ?'); assert.equal(await p.getByRole('combobox', { name: 'Lot', exact: true }).inputValue(), 'VAL-2291');
-    await va(p, 'qualite/P-018'); await b(p, 'Efficace').click(); await b(p, 'Terminer').click(); await voir(p, 'Terminé');
+    await va(p, 'qualite/P-018'); await b(p, 'Efficace').click(); assert(await b(p, 'Terminer').isDisabled(), 'fournisseur pas prévenu'); await b(p, 'Noter l’envoi au fournisseur').click(); await p.locator('dialog textarea').fill('E-mail avec photos'); await b(p, 'Enregistrer').click(); await b(p, 'Terminer').click(); await voir(p, 'Terminé');
   },
   async retrait(p) {
     await va(p, 'retrait/VAL-2291'); await voir(p, '99 %'); assert(await b(p, 'Faire un exercice').isDisabled()); await p.getByLabel('Pourquoi ?').fill('Corps étranger'); await b(p, 'Faire un exercice').click();
-    await p.getByLabel('Réunir l’équipe de crise').check(); await p.getByLabel(/retrouvée, Enseigne/).fill('9999'); await voir(p, '640 retrouvés sur 1008');
+    await p.getByRole('checkbox', { name: 'Réunir l’équipe de crise' }).check(); await p.getByLabel(/retrouvée, Enseigne/).fill('9999'); await voir(p, '640 retrouvés sur 1008');
     assert((await p.locator('textarea.message').inputValue()).startsWith('EXERCICE')); await p.screenshot({ path: 'captures/retrait.png', fullPage: true });
-    await b(p, 'Terminer et garder le compte rendu').click(); await voir(p, 'Déjà faits');
+    const fin = b(p, 'Terminer et garder le compte rendu'); await fin.click(); await p.locator('[role=alert]').waitFor(); for (const x of await p.locator('.etapes input[type=checkbox]').all()) await x.check(); for (const x of await p.locator('input[aria-label^="Quantité retrouvée"]').all()) await x.fill('100'); await p.getByLabel('Conclusion', { exact: true }).fill('Tous joints'); await p.getByLabel('Ce qu’il faut améliorer', { exact: true }).fill('Numéros'); await fin.click(); await voir(p, /terminé le/); await va(p, 'retrait'); await voir(p, 'Déjà faits');
   },
   async editeurs(p) {
     await va(p, 'systeme/diagrammes'); await p.locator('.react-flow__node').first().waitFor(); await p.waitForTimeout(500); assert.equal(await p.locator('.react-flow__edge').count(), 9);
@@ -130,8 +130,8 @@ Object.assign(scenarios, {
     await b(p, 'Classer la pièce').first().click(); await p.getByLabel('Fichier de la pièce').setInputFiles(piece); await b(p, 'Classer').click(); await b(p, 'Elle est correcte').click(); await voir(p, 'bulletin.pdf'); await b(p, 'Ajouter un certificat').click(); await p.locator('dialog input[type=file]').setInputFiles(piece); await p.locator('dialog input[type=checkbox]').check(); await p.locator('dialog').getByLabel('Valable jusqu’au').fill('2030-01-01'); await ok(); await b(p, 'Changer la décision').click(); await p.locator('dialog select').selectOption('approuve'); await p.locator('dialog textarea').fill('Dossier vu'); await p.getByRole('button', { name: /Signer/ }).click(); await p.getByRole('cell', { name: 'Oui', exact: true }).waitFor();
     await va(p, 'fournisseurs'); await b(p, 'Nouveau fournisseur').click(); await f('Nom', 'Camions Gris'); await ch('Activité', 'Transporteur'); await f('Pays', 'France'); await ok();
     await va(p, 'affaires'); await b(p, 'Nouvelle affaire').click(); await f('Que se passe-t-il ?', 'Premier achat'); await ch('Client', { label: 'Magasin Vert' }); await ch('Produit', { label: 'Savon doux' }); await ch('Fournisseur', { label: 'Usine Bleue' }); await p.locator('dialog textarea').fill('Test'); await ok(); await b(p, 'Ajouter un point').click(); await f('Point', 'Parfum'); await f('Demande du client', 'Sans'); await ok(); await voir(p, 'Pas encore transmis');
-    await va(p, 'lots'); await b(p, 'Nouveau lot').click(); await f('Numéro de lot', 'S1'); await ch('Produit', { label: 'Savon doux' }); await ch('Fournisseur', { label: 'Usine Bleue' }); await f('Quantité achetée', '100'); await f('Quantité en stock', '40'); await ok();
-    await va(p, 'affaires'); await b(p, 'Nouvelle livraison').click(); await ch('Lot', 'S1'); await ch('Client', { label: 'Magasin Vert' }); await f('Quantité', '60'); await ch('Transporteur', { label: 'Camions Gris' }); await ok(); await voir(p, 'Pièces de la livraison'); await va(p, 'retrait/S1'); await voir(p, '100 %');
+    await va(p, 'lots'); await b(p, 'Nouveau lot').click(); await f('Numéro de lot', 'S1'); await ch('Produit', { label: 'Savon doux' }); await ch('Fournisseur', { label: 'Usine Bleue' }); await f('Quantité achetée', '100'); await ok();
+    await va(p, 'affaires'); await b(p, 'Nouvelle livraison').click(); await ch('Lot', 'S1'); await ch('Client', { label: 'Magasin Vert' }); await f('Quantité', '60'); await ch('Transporteur', { label: 'Camions Gris' }); await b(p, 'Enregistrer').click(); await voir(p, /n’est pas approuvé/); await p.getByLabel(/^Livrer malgré/).fill('Essai avant approbation'); await ok(); await voir(p, 'Pièces de la livraison'); await voir(p, /Exception écrite/); await va(p, 'retrait/S1'); await voir(p, '100 %');
     await enregistre(p); await p.reload(); await voir(p, '100 %'); await va(p, 'consultant'); await p.locator('h1').waitFor(); await p.screenshot({ path: 'captures/neuf.png', fullPage: true });
   },
   async adapter(p) {
@@ -168,9 +168,11 @@ Object.assign(scenarios, {
   },
 });
 const seul = process.argv[2];
-const res = await Promise.all(Object.entries(scenarios).filter(([n]) => !seul || n === seul).map(async ([nom, f]) => {
+// Cinq à la fois : au-delà, le poste ralentit et les délais ne veulent plus rien dire.
+const res = []; const file = Object.entries(scenarios).filter(([n]) => !seul || n === seul); const un = async ([nom, f]) => {
   const c = await nav.newContext({ viewport: { width: 1366, height: 820 } }); const p = await c.newPage(); p.setDefaultTimeout(8000); const err = [];
   p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text()); }); p.on('request', (r) => { if (/^https?:/.test(r.url())) err.push('réseau : ' + r.url()); });
   try { await f(p); assert.deepEqual(err, []); return [nom, 'OK']; } catch (e) { await p.screenshot({ path: `captures/echec-${nom}.png` }).catch(() => {}); return [nom, 'ÉCHEC ' + String(e.message).slice(0, 700) + ' ' + err.join('|').slice(0, 300)]; } finally { await c.close(); }
-}));
+};
+await Promise.all(Array.from({ length: 5 }, async () => { while (file.length) res.push(await un(file.shift())); }));
 await nav.close(); res.forEach((r) => console.log(...r)); process.exit(res.every((r) => r[1] === 'OK') ? 0 : 1);

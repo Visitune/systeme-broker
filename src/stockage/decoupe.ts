@@ -2,7 +2,7 @@ import type { Etat } from '../metier/types';
 import type { Objet, TraceBase } from './base';
 
 export const LISTES = { equipe: 'id', anciens: 'id', clients: 'id', fournisseurs: 'id', produits: 'id', affaires: 'id', lots: 'numero', livraisons: 'id', problemes: 'id', retraits: 'id', diagrammes: 'id', etudes: 'diagrammeId', documents: 'id', fiches: 'id', audits: 'id', revues: 'id', formulaires: 'id', themes: 'id' } as const;
-export const REGLAGES = ['societe', 'moi', 'profil', 'besoins', 'remarques', 'etapesRetrait', 'bibliotheque', 'reglesPieces', 'referentiels', 'piecesLivraison', 'textes', 'sauvegarde'] as const;
+export const REGLAGES = ['societe', 'moi', 'profil', 'besoins', 'remarques', 'etapesRetrait', 'bibliotheque', 'reglesPieces', 'referentiels', 'piecesLivraison', 'textes', 'identite', 'nonApplicables', 'sauvegarde'] as const;
 
 export function decouper(e: Etat): Map<string, unknown> {
   const m = new Map<string, unknown>();
