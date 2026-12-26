@@ -102,7 +102,7 @@ export interface Etude { diagrammeId: Id; dangers: Danger[]; cadre?: Record<stri
 export type EtatVersion = 'Brouillon' | 'En relecture' | 'En vigueur' | 'Archivé';
 /** `fige` : texte tel qu'approuvé, noms remplis. Il ne change plus jamais. */
 export interface VersionDocument { n: number; etat: EtatVersion; texte: string; fige?: string; motif: string; auteur: string; date: Jour; approuvePar?: string; approuveLe?: Jour; fichier?: string; dessins?: Record<string, string> }
-export interface DocumentSysteme { id: Id; code: string; titre: string; sujet: string; genre: 'Engagement' | 'Manuel' | 'Mode de travail' | 'Modèle' | 'Document externe'; responsable: string; pour: string[]; revue: Jour; versions: VersionDocument[]; lus: { qui: string; version: number; date: Jour }[] }
+export interface DocumentSysteme { id: Id; code: string; titre: string; sujet: string; genre: 'Engagement' | 'Manuel' | 'Mode de travail' | 'Modèle' | 'Document externe'; responsable: string; pour: string[]; revue: Jour; versions: VersionDocument[]; lus: { qui: string; version: number; date: Jour }[]; /** Relectures sans changement de texte. */ relectures?: { date: Jour; par: string; version: number }[] }
 export interface VersionFiche { valeurs: Record<string, string>; date: Jour; par: string; motif: string; champs?: Champ[] }
 export interface Fiche { id: Id; registre: string; valeurs: Record<string, string>; creee: Jour; par: string; signee?: { date: Jour; par: string }; corrections: VersionFiche[]; champs?: Champ[] }
 export interface PointAudit { id: string; texte: string; resultat?: 'oui' | 'ecart' | 'so'; note?: string; problemeId?: Id }

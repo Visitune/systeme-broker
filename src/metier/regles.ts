@@ -159,6 +159,9 @@ export function etudeARevoir(d: Diagramme, e: Etude): boolean {
   return c.ajoutees.length + c.supprimees.length + c.renommees.length > 0;
 }
 
+/** La revue annuelle peut se faire dans le mois qui précède l'échéance. */
+export const etudeBientot = (e: Etude) => !!e.validee && e.validee.date < dansNJours(-335);
+
 export interface Tache { date: Jour; texte: string; detail: string; lien: string; qui: string }
 export function aFaire(s: Etat, jour = aujourdhui()): Tache[] {
   const t: Tache[] = [];
@@ -177,7 +180,7 @@ export function aFaire(s: Etat, jour = aujourdhui()): Tache[] {
   }
   for (const e of s.etudes) {
     const d = s.diagrammes.find((x) => x.id === e.diagrammeId);
-    if (d && etudeARevoir(d, e)) t.push({ date: jour, texte: `Revoir les risques : ${d.nom}`, detail: 'Le diagramme a changé', lien: 'systeme/risques', qui: 'Qualité' });
+    if (d && (etudeARevoir(d, e) || etudeBientot(e))) t.push({ date: etudeARevoir(d, e) || !e.validee ? jour : ((x) => dansNJours(365, new Date(x[0], x[1] - 1, x[2])))(e.validee.date.split('-').map(Number)), texte: `Revoir les risques : ${d.nom}`, detail: !e.validee ? 'Étude pas encore validée' : Object.values(changementsDepuisValidation(d, e)).some((x) => Array.isArray(x) && x.length) ? 'Le diagramme a changé' : 'Une revue par an, même sans changement', lien: 'systeme/risques', qui: 'Qualité' });
   }
   for (const d of s.documents) if (d.versions.some((v) => v.etat === 'En vigueur') && statutDate(d.revue, jour, 30) !== 'ok') t.push({ date: d.revue, texte: `Relire « ${d.titre} »`, detail: d.code, lien: `documents/${d.id}`, qui: d.responsable });
   return t.sort((a, b) => a.date.localeCompare(b.date));

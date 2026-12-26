@@ -8,7 +8,12 @@ import type { DocumentSysteme, Etat, Fiche, Personne, VersionDocument } from './
 /** Dans une petite équipe, une personne tient souvent plusieurs rôles. */
 export const rolesDe = (p: Personne) => [p.role, ...(p.autresRoles ?? [])];
 export const quiEst = (s: Etat, role: string) => s.equipe.find((p) => p.role === role) ?? s.equipe.find((p) => rolesDe(p).includes(role));
-export const besoinsDe = (s: Etat, p: Personne) => [...new Set(rolesDe(p).flatMap((r) => s.besoins[r] ?? []))];
+const BASE = ['Direction', 'Qualité', 'Achats', 'Logistique'];
+/** Un rôle ajouté par le client (Commercial, Stagiaire…) suit d'office ce qui est demandé à tous, tant que rien n'est réglé pour lui. */
+export const besoinsRole = (s: Pick<Etat, 'besoins'>, r: string) => s.besoins[r] ?? (s.besoins[BASE[0]] ?? []).filter((x) => BASE.every((b) => s.besoins[b]?.includes(x)));
+export const besoinsDe = (s: Etat, p: Personne) => [...new Set(rolesDe(p).flatMap((r) => besoinsRole(s, r)))];
+/** Un document destiné aux quatre rôles de base concerne toute l'équipe. */
+export const doitLire = (d: DocumentSysteme, p: Personne) => BASE.every((b) => d.pour.includes(b)) || rolesDe(p).some((r) => d.pour.includes(r));
 
 // ---- Documents
 export const enVigueur = (d: DocumentSysteme): VersionDocument | undefined => d.versions.find((v) => v.etat === 'En vigueur');
@@ -29,7 +34,12 @@ export function approuver(d: DocumentSysteme, par: string, s: Etat, jour = aujou
   const [a, m, j] = jour.split('-').map(Number); d.revue = dansNJours(365, new Date(a, m - 1, j));
   return null;
 }
-export const aLire = (d: DocumentSysteme, s: Etat) => { const v = enVigueur(d); return v ? s.equipe.filter((p) => rolesDe(p).some((r) => d.pour.includes(r)) && !d.lus.some((l) => l.qui === p.id && l.version === v.n)) : []; };
+export const aLire = (d: DocumentSysteme, s: Etat) => { const v = enVigueur(d); return v ? s.equipe.filter((p) => doitLire(d, p) && !d.lus.some((l) => l.qui === p.id && l.version === v.n)) : []; };
+/** Relu sans rien changer : la version reste, la date et la personne sont gardées. */
+export function relire(d: DocumentSysteme, par: string, jour = aujourdhui()): void {
+  const v = enVigueur(d); if (!v || enPreparation(d)) return; const [a, m, j] = jour.split('-').map(Number);
+  (d.relectures ??= []).push({ date: jour, par, version: v.n }); d.revue = dansNJours(365, new Date(a, m - 1, j));
+}
 /** Une personne ou une donnée a changé depuis l'approbation. */
 export const nomsPerimes = (d: DocumentSysteme, s: Etat) => { const v = enVigueur(d); return !!v?.fige && !enPreparation(d) && remplir(v.texte, s) !== v.fige; };
 export function differences(avant: string, apres: string): { t: '=' | '+' | '-'; ligne: string }[] {
@@ -92,7 +102,7 @@ export function toutAFaire(s: Etat, jour = aujourdhui()): Tache[] {
   const t = aFaire(s, jour);
   for (const r of registres()) for (const f of fichesActuelles(r, s.fiches)) {
     if (s.fournisseurs.some((x) => x.archive && x.id === f.valeurs.fournisseur) || s.produits.some((x) => x.archive && x.id === f.valeurs.produit)) continue;
-    const nom = f.valeurs[r.sujet ?? ''] ?? f.valeurs[r.champs[0].id] ?? ''; const lisibleNom = s.fournisseurs.find((x) => x.id === nom)?.nom ?? s.produits.find((x) => x.id === nom)?.nom ?? s.equipe.find((x) => x.id === nom)?.nom ?? s.clients.find((x) => x.id === nom)?.nom ?? nom;
+    const nom = f.valeurs[r.sujet?.split('+')[0] ?? ''] ?? f.valeurs[r.champs[0].id] ?? ''; const lisibleNom = s.fournisseurs.find((x) => x.id === nom)?.nom ?? s.produits.find((x) => x.id === nom)?.nom ?? s.equipe.find((x) => x.id === nom)?.nom ?? s.clients.find((x) => x.id === nom)?.nom ?? nom;
     if (!f.signee) t.push({ date: f.creee, texte: `Signer : ${r.titre}, ${lisibleNom}`, detail: 'Fiche commencée', lien: `r/${r.id}/${f.id}`, qui: r.qui });
     else if (r.echeance && f.valeurs[r.echeance] && statutDate(f.valeurs[r.echeance], jour, 30) !== 'ok' && f.valeurs.decision !== 'Arrêter') t.push({ date: f.valeurs[r.echeance], texte: `${r.titre} : ${lisibleNom}`, detail: 'À refaire', lien: `r/${r.id}/${f.id}`, qui: r.qui });
   }
@@ -100,6 +110,7 @@ export function toutAFaire(s: Etat, jour = aujourdhui()): Tache[] {
   for (const p of s.equipe) for (const i of besoinsDe(s, p)) { const c = competence(s, p.id, i, jour); if (c.etat !== 'ok' && c.etat !== 'sans') t.push({ date: c.date ?? jour, texte: `Former ${p.nom} : ${s.fiches.find((f) => f.id === i)?.valeurs.titre}`, detail: c.etat === 'manque' ? 'Jamais faite' : 'À refaire', lien: 'equipe/formations', qui: 'Qualité' }); }
   for (const d of s.documents) { const v = enPreparation(d); if (v) t.push({ date: v.date, texte: `${v.etat === 'Brouillon' ? 'Finir' : 'Relire et approuver'} « ${d.titre} »`, detail: d.code, lien: `documents/${d.id}`, qui: d.responsable }); else if (nomsPerimes(d, s)) t.push({ date: jour, texte: `Mettre à jour les noms : « ${d.titre} »`, detail: 'Une personne ou une donnée a changé', lien: `documents/${d.id}`, qui: d.responsable }); }
   for (const d of s.documents) for (const p of aLire(d, s)) t.push({ date: enVigueur(d)!.approuveLe ?? jour, texte: `Lire « ${d.titre} »`, detail: p.nom, lien: `documents/${d.id}`, qui: p.role });
+  for (const f of fiches(s, 'infos')) for (const p of s.equipe) if (listeDe(f.valeurs.pour).includes(p.id) && !listeDe(f.valeurs.lu).includes(p.id)) t.push({ date: f.valeurs.date || f.creee, texte: `Lire : ${f.valeurs.titre}`, detail: p.nom, lien: `r/infos/${f.id}`, qui: p.role });
   for (const f of enUsage(s)) { const a = avancement(f, s), m = a.total - a.bon; if (m) t.push({ date: jour, texte: `Compléter le dossier de ${f.nom}`, detail: `${m} pièce(s) à obtenir`, lien: `fournisseurs/${f.id}`, qui: 'Achats' }); if (f.decision.statut === 'approuve' && f.decision.date < dansNJours(-365) && !evaluations(f, s).length) t.push({ date: jour, texte: `Évaluer ${f.nom}`, detail: 'Jamais évalué', lien: `r/evaluations/nouveau/fournisseur=${f.id}`, qui: 'Achats' }); const d = decisionASuivre(f, s); if (d) t.push({ date: jour, texte: `Décider pour ${f.nom}`, detail: d, lien: `fournisseurs/${f.id}`, qui: 'Qualité' }); }
   for (const x of toutesDues(s)) t.push({ date: jour, texte: `Analyser : ${x.nom}`, detail: x.detail, lien: `r/plan/${x.id}`, qui: 'Qualité' });
   for (const x of aRevoir(s, jour)) t.push({ date: jour, ...x });

@@ -84,7 +84,7 @@ src/outils/      diagrammes, risques, éditeur de texte, impression
 src/stockage/    IndexedDB, révisions, sauvegarde ZIP
 src/demo/        entreprise fictive, textes de départ, système vide
 src/consultant/  seul endroit où figurent les numéros de la norme
-tests/           tests, parcours et simulation de cinq brokers
+tests/           tests, parcours et simulations de huit brokers, audit blanc
 docs/            analyse de couverture
 ```
 
