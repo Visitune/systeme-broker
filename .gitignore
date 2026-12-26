@@ -1,0 +1,12 @@
+node_modules/
+dist/
+captures/
+*.local
+.env*
+.vercel/
+
+# Jamais de données de client : sauvegardes et documents
+*.zip
+*.pdf
+*.docx
+*.xlsx

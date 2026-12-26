@@ -1,0 +1,16 @@
+import { useState } from 'react';
+import { useEtat } from '../magasin';
+import { lisible } from '../metier/regles';
+import { echapper, imprimerHTML } from '../outils/impression';
+import { Bloc, Page, Pastille, type Ton } from '../ui';
+import { auditDe, COUVERTURE, KO, NUMEROS, statutNumero, type StatutPreuve } from './couverture';
+
+const T: Record<StatutPreuve, [Ton, string]> = { ok: ['ok', 'Preuve présente'], ancien: ['attention', 'À mettre à jour'], manque: ['danger', 'Preuve manquante'] };
+export function Couverture() {
+  const s = useEtat(); const [f, setF] = useState(''); const l = NUMEROS.map((n) => ({ n, st: statutNumero(n, s) })); const c = (x: StatutPreuve) => l.filter((y) => y.st === x).length;
+  const R = { oui: 'Conforme', ecart: 'Écart', so: 'Sans objet' }; const vu = NUMEROS.map((n) => ({ n, a: auditDe(n, s) })); const trous = vu.filter((x) => !x.a).map((x) => x.n);
+  const imprimer = () => imprimerHTML('Correspondance de l’audit interne', s.societe, `<table><tr><th style="width:8%">Point</th><th style="width:22%">Étape</th><th style="width:auto">Vérification</th><th style="width:18%">Dernier résultat</th></tr>${vu.map(({ n, a }) => `<tr><td>${n}</td><td>${echapper(a?.etape ?? 'Pas couvert')}</td><td>${echapper(a?.point ?? '')}</td><td>${a?.resultat ? `${R[a.resultat]}, ${lisible(a.date)}` : ''}</td></tr>`).join('')}</table>`);
+  return <Page titre="Contrôle du consultant" sous="Visible par l’équipe de consultants, pas par le client. Une preuve présente doit encore être lue et jugée par une personne."><div className="bilan"><div><small>Points suivis</small>{l.length}</div><div><small>Preuve présente</small>{c('ok')}</div><div><small>À mettre à jour</small>{c('ancien')}</div><div><small>Manquante</small>{c('manque')}</div></div>
+    <Bloc titre="Audit interne" droite={<button className="btn" onClick={imprimer}>Correspondance en PDF</button>}><p>{trous.length ? <><strong>{trous.length} point(s) ne sont plus vérifiés par l’audit interne :</strong> {trous.join(', ')}. Une vérification a été retirée dans les réglages.</> : `Le programme vérifie les ${NUMEROS.length} points sur ${NUMEROS.length}.`}</p></Bloc>
+    <Bloc titre="Où se trouve chaque preuve" droite={<select aria-label="Filtrer" value={f} onChange={(e) => setF(e.target.value)}><option value="">Tout</option><option value="manque">Manquantes</option><option value="ancien">À mettre à jour</option><option value="ko">Points éliminatoires</option></select>}><table><thead><tr><th>Point</th><th>Preuves dans le système</th><th>Audit interne</th><th>État</th></tr></thead><tbody>{l.filter((x) => !f || x.st === f || (f === 'ko' && KO.includes(x.n))).map(({ n, st }) => <tr key={n}><td><strong>{n}</strong>{KO.includes(n) && <small>éliminatoire</small>}</td><td className="preuves">{COUVERTURE[n].map((p) => { const x = p.statut(s); return <a key={p.nom} className={x} href={`#/${p.lien}`} title={T[x][1]}>{s.documents.find((d) => d.code === p.nom)?.titre ?? p.nom}{x !== 'ok' && ` (${T[x][1].toLowerCase()})`}</a>; })}</td><td>{(() => { const a = auditDe(n, s); return a ? <>{a.etape}{a.resultat && <small>{R[a.resultat]}, {lisible(a.date)}</small>}</> : <Pastille ton="danger">Pas couvert</Pastille>; })()}</td><td><Pastille ton={T[st][0]}>{T[st][1]}</Pastille></td></tr>)}</tbody></table></Bloc></Page>;
+}
